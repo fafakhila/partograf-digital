@@ -1,0 +1,1842 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Partograf Digital - EMR Rawat Inap</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{
+    --primary:#2370d8;            /* main blue: labels, links, tab active */
+    --primary-bar:#2d6cdf;        /* chart header + filled buttons */
+    --primary-dark:#1b5fc0;
+    --ink:#2a2f36;                /* main text */
+    --label:#33383f;
+    --muted:#8b929c;              /* disabled / placeholder */
+    --border:#cbd1d9;             /* input border */
+    --border-soft:#e3e7ec;
+    --bg:#ffffff;
+    --sidebar:#f4f8fd;
+    --sidebar-sel:#ffffff;
+    --chart-bg:#eef4fc;
+    --danger:#d93636;
+    --warn:#e8920c;
+    --ok:#2fa84f;
+    --radius:5px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+    color:var(--ink);
+    background:var(--bg);
+    font-size:15px;
+    line-height:1.35;
+  }
+  .app{display:flex;min-height:100vh;}
+
+  /* ---------- Sidebar ---------- */
+  .sidebar{
+    width:300px;min-width:300px;
+    background:var(--sidebar);
+    border-right:1px solid var(--border-soft);
+    padding:0 0 24px;
+    display:flex;flex-direction:column;
+  }
+  .sidebar-head{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:22px 22px 16px;
+    border-bottom:1px solid #dde6f1;
+  }
+  .sidebar-head h1{font-size:21px;font-weight:700;margin:0;color:var(--ink);}
+  .collapse{color:#5b6470;font-size:18px;cursor:pointer;background:none;border:none;}
+  .menu{list-style:none;margin:0;padding:10px 12px;}
+  .menu li{
+    padding:14px 14px;border-radius:8px;color:#3a4049;cursor:pointer;
+    font-size:15px;margin-bottom:2px;
+  }
+  .menu li:hover{background:#ebf2fb;}
+  .menu li.active{
+    background:var(--sidebar-sel);color:var(--primary);font-weight:600;
+    box-shadow:0 1px 4px rgba(40,90,160,.12);
+  }
+
+  /* ---------- Main ---------- */
+  .main{flex:1;display:flex;flex-direction:column;min-width:0;}
+  .content-scroll{flex:1;overflow:auto;padding:26px 40px 30px;}
+  .page-title{font-size:24px;font-weight:700;margin:0 0 6px;}
+  .patient-bar{display:flex;gap:34px;flex-wrap:wrap;font-size:15px;padding-bottom:18px;border-bottom:1px solid var(--border-soft);}
+  .patient-bar .k{color:var(--muted);margin-right:8px;}
+  .patient-bar .v{color:var(--ink);}
+
+  /* ---------- Tabs ---------- */
+  .tabs{display:flex;gap:34px;border-bottom:1px solid var(--border-soft);margin-top:8px;}
+  .tab{
+    padding:16px 2px;font-size:16px;color:#7d848e;cursor:pointer;
+    border-bottom:3px solid transparent;margin-bottom:-1px;background:none;border-top:none;border-left:none;border-right:none;
+    font-family:inherit;
+  }
+  .tab.active{color:var(--primary);font-weight:600;border-bottom-color:var(--primary);}
+  .tab-panel{display:none;padding-top:26px;}
+  .tab-panel.active{display:block;}
+
+  /* ---------- Form grid ---------- */
+  .section-title{color:var(--primary);font-weight:700;font-size:16px;margin:0 0 16px;}
+  .section-title.mt{margin-top:30px;}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:22px 56px;}
+  .field{margin-bottom:20px;}
+  .field>label,.flabel{display:block;font-size:15px;color:var(--label);margin-bottom:8px;}
+  .req:after{content:" *";color:var(--danger);font-weight:700;}
+
+  input,select,textarea{
+    width:100%;font-family:inherit;font-size:15px;color:var(--ink);
+    border:1px solid var(--border);border-radius:var(--radius);
+    padding:11px 12px;background:#fff;outline:none;
+  }
+  input::placeholder,textarea::placeholder{color:#aab0b9;}
+  input:focus,select:focus,textarea:focus{border-color:var(--primary);box-shadow:0 0 0 2px rgba(35,112,216,.15);}
+  select{appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%235b6470' stroke-width='2.5'><path d='M6 9l6 6 6-6'/></svg>");background-repeat:no-repeat;background-position:right 12px center;padding-right:34px;}
+  textarea{resize:vertical;min-height:64px;}
+  input:disabled,select:disabled,textarea:disabled{background:#f6f7f9;color:var(--muted);cursor:not-allowed;}
+  .field.disabled .flabel,.field.disabled>label{color:var(--muted);}
+  input.err,select.err,textarea.err{border-color:var(--danger);box-shadow:0 0 0 2px rgba(217,54,54,.12);}
+  .errmsg{color:var(--danger);font-size:12.5px;margin-top:5px;display:none;}
+  .errmsg.show{display:block;}
+
+  .row{display:flex;gap:12px;align-items:center;}
+  .row .grow{flex:1;}
+  .dt{display:flex;gap:12px;}
+  .dt input[type=date]{flex:1.6;}
+  .dt input[type=time]{flex:1;}
+  .gpa{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;}
+  .unit-input{position:relative;}
+  .unit-input .unit{position:absolute;right:14px;top:50%;transform:translateY(-50%);color:#9aa1ab;font-size:14px;pointer-events:none;}
+  .unit-input input{padding-right:64px;}
+  .inline-2{display:grid;grid-template-columns:1fr auto 1fr auto;align-items:center;gap:10px;}
+  .inline-2 .sep{color:#9aa1ab;}
+  .inline-2 .mm{color:#9aa1ab;font-size:14px;}
+
+  /* radio groups */
+  .radio-group{display:flex;gap:40px;align-items:center;margin-top:4px;}
+  .radio-opt{display:flex;align-items:center;gap:9px;cursor:pointer;font-size:15px;color:var(--ink);}
+  .radio-opt input{width:auto;}
+  fieldset:disabled .radio-opt{color:var(--muted);}
+
+  /* checkbox group */
+  .check-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 24px;margin-top:6px;}
+  .check-opt{display:flex;align-items:center;gap:9px;font-size:15px;}
+  .check-opt input{width:auto;}
+
+  /* buttons */
+  .btn{font-family:inherit;font-size:15px;border-radius:var(--radius);cursor:pointer;border:1px solid var(--primary);}
+  .btn-outline{background:#fff;color:var(--primary);padding:11px 20px;font-weight:600;}
+  .btn-outline:hover{background:#f0f6ff;}
+  .btn-primary{background:var(--primary-bar);color:#fff;border-color:var(--primary-bar);padding:13px 34px;font-weight:600;}
+  .btn-primary:hover{background:var(--primary-dark);}
+  .btn-icon{width:42px;height:42px;border-radius:var(--radius);background:#fff;color:var(--primary);border:1px solid var(--primary);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;}
+  .btn-icon-muted{border-color:var(--border);color:#8b929c;}
+  .right{display:flex;justify-content:flex-end;}
+
+  /* footer bar */
+  .footer{border-top:1px solid var(--border-soft);padding:16px 40px;display:flex;justify-content:flex-end;align-items:center;gap:12px;background:#fff;}
+
+  /* ---------- Charts ---------- */
+  .charts-wrap{display:grid;grid-template-columns:1fr 360px;gap:24px;align-items:start;}
+  .card{border:1px solid var(--border-soft);border-radius:8px;overflow:hidden;margin-bottom:26px;background:#fff;}
+  .card-head{background:var(--primary-bar);color:#fff;font-weight:700;font-size:16px;padding:13px 18px;}
+  .card-body{padding:16px 18px 14px;}
+  .chart-box{height:340px;position:relative;}
+
+  .history-list{display:flex;flex-direction:column;gap:12px;}
+  .hist-empty{color:var(--muted);font-size:14px;padding:6px 2px;}
+  .hist-item{border:1px solid var(--border-soft);border-radius:6px;padding:12px 14px;}
+  .hist-item h4{color:var(--primary);font-size:14.5px;margin:0 0 8px;font-weight:700;}
+  .hist-row{display:flex;justify-content:space-between;font-size:13px;color:#3a4049;padding:1px 0;}
+  .hist-row .lbl{color:#5b6470;}
+
+  /* Kala IV table */
+  table.kala4{width:100%;border-collapse:collapse;margin-top:6px;font-size:14px;}
+  table.kala4 th{background:var(--primary-bar);color:#fff;font-weight:600;padding:11px 8px;text-align:center;font-size:13.5px;border:1px solid #2a63c9;}
+  table.kala4 th:first-child{border-top-left-radius:5px;}
+  table.kala4 th:last-child{border-top-right-radius:5px;}
+  table.kala4 td{border:1px solid var(--border-soft);padding:4px;}
+  table.kala4 td input{border:none;text-align:center;padding:8px 4px;border-radius:0;}
+  table.kala4 td input:focus{box-shadow:none;background:#eef4fc;}
+
+  .hint{font-size:13px;color:#6b7280;background:#f3f7fc;border:1px solid #dbe6f5;border-radius:6px;padding:10px 14px;margin-bottom:22px;}
+  .hint b{color:var(--primary);}
+  hr.soft{border:none;border-top:1px solid var(--border-soft);margin:28px 0;}
+
+  /* toast / snackbar */
+  #toast-wrap{position:fixed;left:50%;bottom:34px;transform:translateX(-50%);z-index:9999;display:flex;flex-direction:column;gap:10px;align-items:center;pointer-events:none;}
+  .toast{background:#243240;color:#fff;padding:13px 22px;border-radius:8px;font-size:14.5px;box-shadow:0 8px 24px rgba(20,40,70,.28);display:flex;align-items:center;gap:10px;opacity:0;transform:translateY(14px);transition:opacity .25s,transform .25s;max-width:90vw;}
+  .toast.show{opacity:1;transform:translateY(0);}
+  .toast.ok{background:#1f8a4c;}
+  .toast.err{background:#c0392b;}
+  .toast .ic{font-size:16px;line-height:1;}
+
+  /* obat & cairan dynamic rows */
+  .obat-row{display:flex;gap:10px;align-items:center;margin-bottom:10px;}
+  .obat-row:last-child{margin-bottom:0;}
+
+  /* modal bayi lahir */
+  .modal-overlay{position:fixed;inset:0;background:rgba(20,30,45,.45);display:none;align-items:center;justify-content:center;z-index:9998;padding:20px;}
+  .modal-overlay.show{display:flex;}
+  .modal-box{background:#fff;border-radius:8px;width:520px;max-width:100%;max-height:90vh;overflow:auto;box-shadow:0 12px 40px rgba(20,40,70,.25);}
+  .modal-head{background:var(--primary-bar);color:#fff;font-weight:700;font-size:16px;padding:14px 20px;border-top-left-radius:8px;border-top-right-radius:8px;}
+  .modal-body{padding:20px 20px 4px;}
+  .modal-foot{display:flex;justify-content:flex-end;gap:12px;padding:6px 20px 20px;}
+  /* paksa 2 kolom modal sama lebar supaya field kiri & kanan simetris */
+  .modal-box .grid2{grid-template-columns:minmax(0,1fr) minmax(0,1fr);}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- ===================== SIDEBAR ===================== -->
+  <aside class="sidebar">
+    <div class="sidebar-head">
+      <h1>EMR Rawat Inap</h1>
+      <button class="collapse" title="Tutup">&#10094;</button>
+    </div>
+    <ul class="menu">
+      <li>Asesmen Rawat Jalan</li>
+      <li>Skrining TB</li>
+      <li>Asesmen Awal Keperawatan</li>
+      <li>Asesmen Awal Medis Non Bedah</li>
+      <li>Asesmen Kebidanan Ibu Hamil</li>
+      <li>Asesmen Persalinan</li>
+      <li class="active">Partograf</li>
+      <li>Asesmen Awal Medis Non Bedah</li>
+      <li>Asesmen Awal Medis Bedah Non Trauma</li>
+      <li>Asesmen Bina Rohani</li>
+      <li>CPPT</li>
+      <li>Skrining Gizi Lanjut (SGA)</li>
+      <li>EWS Dewasa</li>
+      <li>Riwayat Pemeriksaan Penunjang</li>
+      <li>Catatan Pemberian Obat</li>
+    </ul>
+  </aside>
+
+  <!-- ===================== MAIN ===================== -->
+  <div class="main">
+    <div class="content-scroll">
+      <h2 class="page-title">Partograf</h2>
+      <div class="patient-bar">
+        <div><span class="k">No RM</span><span class="v">000000</span></div>
+        <div><span class="k">Nama</span><span class="v">Fafa Akhila, Ny. (P)</span></div>
+        <div><span class="k">Tanggal Lahir</span><span class="v">30 Mei 2000 (26 Tahun)</span></div>
+      </div>
+
+      <!-- Tabs -->
+      <div class="tabs">
+        <button class="tab active" data-tab="awal">Kondisi Awal</button>
+        <button class="tab" data-tab="input">Input Pemantauan</button>
+        <button class="tab" data-tab="grafik">Grafik Monitoring</button>
+        <button class="tab" data-tab="catatan">Catatan Persalinan</button>
+      </div>
+
+      <!-- ============ TAB 1: KONDISI AWAL ============ -->
+      <section class="tab-panel active" id="tab-awal">
+        <h3 class="section-title">Input Kondisi Awal Ibu</h3>
+        <div class="grid2">
+          <div>
+            <div class="field">
+              <label class="req">Waktu Pencatatan Awal</label>
+              <div class="dt">
+                <input type="date" id="aw_tgl">
+                <input type="time" id="aw_jam">
+              </div>
+              <div class="errmsg" id="aw_tgl_err">Waktu pencatatan wajib diisi.</div>
+            </div>
+            <div class="field">
+              <label class="req">G / P / A</label>
+              <div class="gpa">
+                <input type="number" id="aw_g" placeholder="G" min="0">
+                <input type="number" id="aw_p" placeholder="P" min="0">
+                <input type="number" id="aw_a" placeholder="A" min="0">
+              </div>
+              <div class="errmsg" id="aw_gpa_err">G / P / A wajib diisi.</div>
+            </div>
+            <div class="field">
+              <label class="req">Mules sejak</label>
+              <div class="dt">
+                <input type="date" id="aw_mules_tgl">
+                <input type="time" id="aw_mules_jam">
+              </div>
+              <div class="errmsg" id="aw_mules_err">Waktu mules wajib diisi.</div>
+            </div>
+          </div>
+          <div>
+            <div class="field">
+              <label class="req">Nama Petugas</label>
+              <select id="aw_petugas">
+                <option>Siti Aminah, A.Md.Keb.</option>
+                <option>Dewi Lestari, A.Md.Keb.</option>
+                <option>Rina Marlina, A.Md.Keb.</option>
+              </select>
+            </div>
+            <div class="field">
+              <label class="req">Kondisi Awal Air Ketuban</label>
+              <select id="aw_ketuban" class="ketuban-select"></select>
+            </div>
+            <div class="field" id="aw_pecah_field">
+              <label class="flabel">Ketuban Pecah sejak</label>
+              <div class="dt">
+                <input type="date" id="aw_pecah_tgl">
+                <input type="time" id="aw_pecah_jam">
+              </div>
+              <div class="errmsg" id="aw_pecah_err">Waktu ketuban pecah wajib diisi.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ TAB 2: INPUT PEMANTAUAN ============ -->
+      <section class="tab-panel" id="tab-input">
+        <div class="hint" id="autofill-hint" style="display:none;">
+          <b>Autofill aktif.</b> Field telah terisi otomatis dari pemantauan sebelumnya. Ubah hanya nilai yang berubah, lalu tekan <b>Tambahkan ke grafik</b>.
+        </div>
+
+        <h3 class="section-title">Informasi Petugas</h3>
+        <div class="grid2">
+          <div class="field">
+            <label>Waktu Pencatatan</label>
+            <div class="dt">
+              <input type="date" id="m_tgl">
+              <input type="time" id="m_jam">
+            </div>
+          </div>
+          <div class="field">
+            <label>Nama Petugas</label>
+            <select id="m_petugas">
+              <option>Siti Aminah, A.Md.Keb.</option>
+              <option>Dewi Lestari, A.Md.Keb.</option>
+              <option>Rina Marlina, A.Md.Keb.</option>
+            </select>
+          </div>
+        </div>
+
+        <h3 class="section-title mt">Kondisi Bayi</h3>
+        <div class="grid2">
+          <div class="field">
+            <label>Kondisi Air Ketuban</label>
+            <select id="m_ketuban" class="ketuban-select"></select>
+          </div>
+          <div class="field" id="m_pecah_field">
+            <label class="flabel">Ketuban Pecah sejak</label>
+            <div class="dt">
+              <input type="date" id="m_pecah_tgl">
+              <input type="time" id="m_pecah_jam">
+            </div>
+          </div>
+          <div class="field">
+            <label class="req">Denyut Jantung Bayi (DJJ)</label>
+            <div class="unit-input">
+              <input type="number" id="m_djj" placeholder="130"><span class="unit">x/menit</span>
+            </div>
+            <div class="errmsg" id="m_djj_err">DJJ wajib diisi.</div>
+          </div>
+          <div class="field">
+            <label>Penyusupan</label>
+            <select id="m_penyusupan"></select>
+          </div>
+        </div>
+
+        <h3 class="section-title mt">Kemajuan Persalinan</h3>
+        <div class="grid2">
+          <div class="field">
+            <label class="req">Kontraksi</label>
+            <div class="unit-input">
+              <input type="number" id="m_kontraksi" placeholder="" min="1" max="5"><span class="unit">x/10 menit</span>
+            </div>
+            <div class="errmsg" id="m_kontraksi_err">Kontraksi wajib diisi.</div>
+          </div>
+          <div class="field">
+            <label>Durasi Kontraksi</label>
+            <select id="m_durasi"></select>
+          </div>
+          <div class="field">
+            <label>Pembukaan Serviks</label>
+            <div class="unit-input">
+              <input type="number" id="m_pembukaan" placeholder="" min="4" max="10" value="4"><span class="unit">cm</span>
+            </div>
+          </div>
+          <div class="field">
+            <label>Penurunan Kepala</label>
+            <select id="m_penurunan"></select>
+          </div>
+        </div>
+
+        <h3 class="section-title mt">Kondisi Ibu</h3>
+        <div class="grid2">
+          <div class="field">
+            <label class="req">Nadi</label>
+            <div class="unit-input">
+              <input type="number" id="m_nadi" placeholder="90"><span class="unit">x/menit</span>
+            </div>
+            <div class="errmsg" id="m_nadi_err">Nadi Ibu wajib diisi.</div>
+          </div>
+          <div class="field">
+            <label>Suhu</label>
+            <div class="unit-input">
+              <input type="number" id="m_suhu" placeholder="37" step="0.1"><span class="unit">&deg; C</span>
+            </div>
+          </div>
+          <div class="field">
+            <label>Tekanan Darah</label>
+            <div class="inline-2">
+              <input type="number" id="m_td2" placeholder="120">
+              <span class="sep">/</span>
+              <input type="number" id="m_td1" placeholder="80">
+              <span class="mm">mmHg</span>
+            </div>
+          </div>
+          <div class="field">
+            <label>Urine</label>
+            <div class="row">
+              <div class="unit-input" style="flex:0 0 130px;">
+                <input type="number" id="m_urine_cc" placeholder="37"><span class="unit">cc</span>
+              </div>
+              <select id="m_urine" class="grow"></select>
+            </div>
+          </div>
+          <div class="field">
+            <label>Makan</label>
+            <input type="text" id="m_makan" placeholder="Pisang">
+          </div>
+          <div class="field">
+            <label>Minum</label>
+            <input type="text" id="m_minum" placeholder="Air 100 ml">
+          </div>
+        </div>
+
+        <h3 class="section-title mt">Catatan Pemberian Obat</h3>
+        <div class="grid2">
+          <div class="field">
+            <label>Oksitosin</label>
+            <div class="row">
+              <div class="unit-input grow"><input type="number" id="m_oks_ul" placeholder=""><span class="unit">U/L</span></div>
+              <div class="unit-input grow"><input type="number" id="m_oks_tetes" placeholder=""><span class="unit">tetes/menit</span></div>
+            </div>
+          </div>
+          <div class="field">
+            <label>Obat dan Cairan</label>
+            <div id="obat-rows"></div>
+          </div>
+        </div>
+
+        <div class="right" style="margin-top:8px;gap:12px;">
+          <button class="btn btn-outline" id="btn-bayi-lahir" type="button">Bayi Lahir</button>
+          <button class="btn btn-outline" id="btn-add-graph" type="button">+&nbsp;&nbsp;Tambahkan ke grafik</button>
+        </div>
+      </section>
+
+      <!-- ============ TAB 3: GRAFIK MONITORING ============ -->
+      <section class="tab-panel" id="tab-grafik">
+        <div class="charts-wrap">
+          <div>
+            <div class="card">
+              <div class="card-head">Grafik Denyut Jantung Janin (DJJ)</div>
+              <div class="card-body"><div class="chart-box"><canvas id="chartDJJ"></canvas></div></div>
+            </div>
+            <div class="card">
+              <div class="card-head">Grafik Partogram</div>
+              <div class="card-body"><div class="chart-box"><canvas id="chartPartogram"></canvas></div></div>
+            </div>
+            <div class="card">
+              <div class="card-head">Grafik Kondisi Ibu</div>
+              <div class="card-body"><div class="chart-box"><canvas id="chartIbu"></canvas></div></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head">Riwayat Pemantauan</div>
+            <div class="card-body">
+              <div class="history-list" id="history-list">
+                <div class="hist-empty">Belum ada data pemantauan. Tambahkan dari tab <b>Input Pemantauan</b>.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ TAB 4: CATATAN PERSALINAN ============ -->
+      <section class="tab-panel" id="tab-catatan">
+        <h3 class="section-title">Informasi Persalinan</h3>
+        <div class="grid2">
+          <div>
+            <div class="field">
+              <label>Nama Bidan</label>
+              <select id="c_bidan">
+                <option>Siti Aminah, A.Md.Keb.</option>
+                <option>Dewi Lestari, A.Md.Keb.</option>
+                <option>Rina Marlina, A.Md.Keb.</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Catatan Rujuk</label>
+              <select id="c_rujuk"></select>
+            </div>
+          </div>
+          <div>
+            <div class="field">
+              <label>Tempat Persalinan</label>
+              <select id="c_tempat"></select>
+            </div>
+            <div class="field" id="c_tempat_lain_field" style="display:none;">
+              <label class="req">Tempat Persalinan Lainnya</label>
+              <input type="text" id="c_tempat_lain" placeholder="Sebutkan tempat persalinan">
+              <div class="errmsg" id="c_tempat_lain_err">Wajib diisi.</div>
+            </div>
+            <div class="field" id="c_rujuk_detail_field">
+              <label class="flabel">Alasan dan Detail Rujuk</label>
+              <input type="text" id="c_rujuk_detail" placeholder="Tuliskan alasan dan detail rujuk">
+              <div class="errmsg" id="c_rujuk_detail_err">Alasan rujuk wajib diisi.</div>
+            </div>
+          </div>
+        </div>
+
+        <h3 class="section-title mt">Kala I</h3>
+        <div class="grid2">
+          <div class="field">
+            <label>Partogram melewati garis waspada?</label>
+            <div class="radio-group">
+              <label class="radio-opt"><input type="radio" name="k1_waspada" value="ya"> Ya</label>
+              <label class="radio-opt"><input type="radio" name="k1_waspada" value="tidak"> Tidak</label>
+            </div>
+          </div>
+          <div class="field">
+            <label>Masalah dan Penatalaksanaan</label>
+            <textarea placeholder="Tuliskan detail masalah dan penatalaksanaan"></textarea>
+          </div>
+        </div>
+
+        <h3 class="section-title mt">Kala II</h3>
+        <div class="grid2">
+          <div>
+            <div class="field">
+              <label>Episiotomi?</label>
+              <div class="radio-group">
+                <label class="radio-opt"><input type="radio" name="k2_epis" value="ya"> Ya</label>
+                <label class="radio-opt"><input type="radio" name="k2_epis" value="tidak"> Tidak</label>
+              </div>
+            </div>
+            <div class="field">
+              <label>Gawat Janin?</label>
+              <div class="radio-group">
+                <label class="radio-opt"><input type="radio" name="k2_gawat" value="ya"> Ya</label>
+                <label class="radio-opt"><input type="radio" name="k2_gawat" value="tidak"> Tidak</label>
+              </div>
+            </div>
+            <div class="field">
+              <label>Distorsi Bahu?</label>
+              <div class="radio-group">
+                <label class="radio-opt"><input type="radio" name="k2_distorsi" value="ya"> Ya</label>
+                <label class="radio-opt"><input type="radio" name="k2_distorsi" value="tidak"> Tidak</label>
+              </div>
+            </div>
+            <div class="field">
+              <label>Pendamping saat Persalinan</label>
+              <select id="c_pendamping"></select>
+            </div>
+            <div class="field" id="c_pendamping_lain_field" style="display:none;">
+              <label class="req">Pendamping Lainnya</label>
+              <input type="text" id="c_pendamping_lain" placeholder="Sebutkan pendamping">
+              <div class="errmsg" id="c_pendamping_lain_err">Wajib diisi.</div>
+            </div>
+          </div>
+          <div class="field">
+            <label>Masalah dan Penatalaksanaan</label>
+            <textarea placeholder="Tuliskan detail masalah dan penatalaksanaan" style="min-height:120px;"></textarea>
+          </div>
+        </div>
+
+        <h3 class="section-title mt">Kala III</h3>
+        <div class="grid2">
+          <!-- LEFT -->
+          <div>
+            <div class="field">
+              <label>Lama kala III</label>
+              <div class="unit-input"><input type="number" id="k3_lama" placeholder=""><span class="unit">menit</span></div>
+            </div>
+            <div class="field">
+              <label>Pemberian Oksitosin?</label>
+              <div class="radio-group">
+                <label class="radio-opt"><input type="radio" name="k3_oks" value="ya"> Ya</label>
+                <label class="radio-opt"><input type="radio" name="k3_oks" value="tidak"> Tidak</label>
+              </div>
+            </div>
+            <div class="field disabled" id="k3_oks_waktu_field">
+              <label class="flabel">Waktu Pemberian Oksitosin</label>
+              <div class="unit-input"><input type="number" id="k3_oks_waktu" placeholder="" disabled><span class="unit">menit setelah persalinan</span></div>
+              <div class="errmsg" id="k3_oks_waktu_err">Waktu pemberian wajib diisi.</div>
+            </div>
+            <div class="field disabled" id="k3_oks_ulang_field">
+              <label class="flabel">Pemberian Oksitosin Ulang?</label>
+              <fieldset disabled id="k3_oks_ulang_fs" style="border:none;padding:0;margin:0 0 8px;">
+                <div class="radio-group">
+                  <label class="radio-opt"><input type="radio" name="k3_oks_ulang" value="ya"> Ya</label>
+                  <label class="radio-opt"><input type="radio" name="k3_oks_ulang" value="tidak"> Tidak</label>
+                </div>
+              </fieldset>
+              <input type="text" id="k3_oks_ulang_alasan" placeholder="Alasan pemberian oksitosin ulang" disabled>
+            </div>
+            <div class="field">
+              <label>Penegangan tali pusat terkendali?</label>
+              <div class="radio-group">
+                <label class="radio-opt"><input type="radio" name="k3_tali" value="ya"> Ya</label>
+                <label class="radio-opt"><input type="radio" name="k3_tali" value="tidak"> Tidak</label>
+              </div>
+              <input type="text" id="k3_tali_alasan" placeholder="Alasan dilakukan penegangan tali pusat terkendali" style="margin-top:10px;">
+              <div class="errmsg" id="k3_tali_err">Alasan wajib diisi.</div>
+            </div>
+            <div class="field">
+              <label>Masase Fundus Uteri?</label>
+              <div class="radio-group">
+                <label class="radio-opt"><input type="radio" name="k3_masase" value="ya"> Ya</label>
+                <label class="radio-opt"><input type="radio" name="k3_masase" value="tidak"> Tidak</label>
+              </div>
+              <input type="text" id="k3_masase_alasan" placeholder="Alasan tidak dilakukan masase fundus uteri" style="margin-top:10px;">
+              <div class="errmsg" id="k3_masase_err">Alasan wajib diisi.</div>
+            </div>
+            <div class="field">
+              <label>Atoni Uteri?</label>
+              <div class="radio-group">
+                <label class="radio-opt"><input type="radio" name="k3_atoni" value="ya"> Ya</label>
+                <label class="radio-opt"><input type="radio" name="k3_atoni" value="tidak"> Tidak</label>
+              </div>
+              <input type="text" id="k3_atoni_detail" placeholder="Tuliskan detail dan tindakan yang diberikan" style="margin-top:10px;">
+              <div class="errmsg" id="k3_atoni_err">Detail tindakan wajib diisi.</div>
+            </div>
+          </div>
+          <!-- RIGHT -->
+          <div>
+            <div class="field">
+              <label>Plasenta lahir lengkap?</label>
+              <div class="radio-group">
+                <label class="radio-opt"><input type="radio" name="k3_plasenta" value="ya"> Ya</label>
+                <label class="radio-opt"><input type="radio" name="k3_plasenta" value="tidak"> Tidak</label>
+              </div>
+            </div>
+            <div class="field">
+              <label>Plasenta tidak lahir &gt;30 menit?</label>
+              <div class="radio-group">
+                <label class="radio-opt"><input type="radio" name="k3_plasenta30" value="ya"> Ya</label>
+                <label class="radio-opt"><input type="radio" name="k3_plasenta30" value="tidak"> Tidak</label>
+              </div>
+            </div>
+            <div class="field">
+              <label>Keterangan Plasenta</label>
+              <textarea placeholder="Tuliskan detail dan keterangan tentang plasenta" style="min-height:90px;"></textarea>
+            </div>
+            <div class="field">
+              <label>Laserasi?</label>
+              <div class="radio-group">
+                <label class="radio-opt"><input type="radio" name="k3_laserasi" value="ya"> Ya</label>
+                <label class="radio-opt"><input type="radio" name="k3_laserasi" value="tidak"> Tidak</label>
+              </div>
+            </div>
+            <div id="k3_laserasi_detail" style="display:none;">
+              <div class="row" style="gap:24px;">
+                <div class="field grow">
+                  <label>Lokasi</label>
+                  <select id="k3_lokasi"></select>
+                </div>
+                <div class="field grow">
+                  <label>Derajat</label>
+                  <select id="k3_derajat"></select>
+                </div>
+              </div>
+              <div class="field" id="k3_lokasi_lain_field" style="display:none;">
+                <label class="req">Lokasi Lainnya</label>
+                <input type="text" id="k3_lokasi_lain" placeholder="Sebutkan lokasi">
+                <div class="errmsg" id="k3_lokasi_lain_err">Wajib diisi.</div>
+              </div>
+              <div class="field">
+                <label>Tindakan</label>
+                <input type="text" placeholder="Tuliskan tindakan penjaitan atau alasan tidak dilakukan">
+              </div>
+            </div>
+            <div class="field">
+              <label>Jumlah Pendarahan</label>
+              <div class="unit-input"><input type="number" placeholder=""><span class="unit">ml</span></div>
+            </div>
+            <div class="field">
+              <label>Masalah dan Penatalaksanaan</label>
+              <textarea placeholder="Tuliskan detail masalah dan penatalaksanaan"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <h3 class="section-title mt">Kala IV - Pemantauan Pasca Persalinan</h3>
+        <table class="kala4" id="kala4-table">
+          <thead>
+            <tr>
+              <th style="width:60px;">Jam Ke-</th><th>Waktu</th><th>TD</th><th>Nadi</th><th>Suhu</th>
+              <th>Tinggi Fundus Uteri</th><th>Kontraksi Uterus</th><th>Kandung Kemih</th><th>Pendarahan</th>
+            </tr>
+          </thead>
+          <tbody id="kala4-body"></tbody>
+        </table>
+        <div class="right" style="margin-top:14px;">
+          <button class="btn btn-outline" id="btn-kala4-add" type="button">+&nbsp;&nbsp;Tambahkan data Tabel</button>
+        </div>
+
+        <h3 class="section-title mt">Bayi Baru Lahir</h3>
+        <div class="grid2">
+          <!-- LEFT -->
+          <div>
+            <div class="row" style="gap:24px;">
+              <div class="field grow">
+                <label>Berat Badan</label>
+                <div class="unit-input"><input type="text" inputmode="decimal" id="b_berat" placeholder=""><span class="unit">gram</span></div>
+                <div class="errmsg" id="b_berat_err">Berat badan tidak boleh bernilai negatif.</div>
+              </div>
+              <div class="field grow">
+                <label>Panjang Badan</label>
+                <div class="unit-input"><input type="text" inputmode="decimal" id="b_panjang" placeholder=""><span class="unit">cm</span></div>
+                <div class="errmsg" id="b_panjang_err">Panjang badan tidak boleh bernilai negatif.</div>
+              </div>
+            </div>
+            <div class="field">
+              <label>Penilaian Bayi Baru Lahir?</label>
+              <div class="radio-group">
+                <label class="radio-opt"><input type="radio" name="b_nilai" value="baik"> Baik</label>
+                <label class="radio-opt"><input type="radio" name="b_nilai" value="penyulit"> Ada Penyulit</label>
+              </div>
+              <input type="text" id="b_penyulit" placeholder="Tuliskan detail penyulit" style="margin-top:10px;" disabled>
+              <div class="errmsg" id="b_penyulit_err">Detail penyulit wajib diisi.</div>
+            </div>
+            <div class="field">
+              <label>Kondisi dan Tindakan saat Bayi Lahir</label>
+              <select id="b_kondisi"></select>
+            </div>
+            <div class="field" id="b_tindakan_field">
+              <div class="check-grid">
+                <label class="check-opt"><input type="checkbox" name="b_tindakan" value="Mengeringkan"> Mengeringkan</label>
+                <label class="check-opt"><input type="checkbox" name="b_tindakan" value="Bebaskan jalan napas"> Bebaskan jalan napas</label>
+                <label class="check-opt"><input type="checkbox" name="b_tindakan" value="Menghangatkan"> Menghangatkan</label>
+                <label class="check-opt"><input type="checkbox" name="b_tindakan" value="Lainnya" id="b_tindakan_lain_cb"> Lainnya</label>
+                <label class="check-opt"><input type="checkbox" name="b_tindakan" value="Rangsang Taktil"> Rangsang Taktil</label>
+                <input type="text" id="b_tindakan_lain" placeholder="Tindakan Lainnya" disabled>
+                <label class="check-opt" style="grid-column:1 / -1;"><input type="checkbox" name="b_tindakan" value="Bungkus Bayi"> Bungkus Bayi dan Tempatkan disisi Ibu</label>
+              </div>
+              <div class="errmsg" id="b_tindakan_err">Pilih minimal 1 tindakan jika kondisi memerlukan tindakan.</div>
+            </div>
+          </div>
+          <!-- RIGHT -->
+          <div>
+            <div class="field">
+              <label>Jenis Kelamin</label>
+              <select id="b_jk">
+                <option value="">Jenis Kelamin</option>
+                <option>Laki-laki</option>
+                <option>Perempuan</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Cacat Bawaan</label>
+              <input type="text" placeholder="Jika ada sebutkan cacat bawaan">
+            </div>
+            <div class="field">
+              <label>Pemberian ASI</label>
+              <div class="radio-group">
+                <label class="radio-opt"><input type="radio" name="b_asi" value="ya"> Ya</label>
+                <label class="radio-opt"><input type="radio" name="b_asi" value="tidak"> Tidak</label>
+              </div>
+              <input type="text" placeholder="Tuliskan detail pemberian ASI" style="margin-top:10px;">
+            </div>
+            <div class="field">
+              <label>Masalah dan Penatalaksanaan</label>
+              <textarea placeholder="Tuliskan detail masalah dan penatalaksanaan" style="min-height:90px;"></textarea>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Footer -->
+    <div class="footer">
+      <button class="btn btn-primary" id="btn-simpan" type="button">Simpan</button>
+      <button class="btn-icon" type="button" title="Sebelumnya">&#10094;</button>
+      <button class="btn-icon" type="button" title="Berikutnya" style="background:var(--primary-bar);color:#fff;border-color:var(--primary-bar);">&#10095;</button>
+    </div>
+  </div>
+</div>
+<!-- ===================== MODAL BAYI LAHIR ===================== -->
+<div class="modal-overlay" id="modal-bayi">
+  <div class="modal-box">
+    <div class="modal-head">Informasi Bayi Baru Lahir</div>
+    <div class="modal-body">
+      <div class="grid2">
+        <div class="field">
+          <label class="req">Waktu Bayi Lahir</label>
+          <div class="dt">
+            <input type="date" id="bl_tgl">
+            <input type="time" id="bl_jam">
+          </div>
+          <div class="errmsg" id="bl_waktu_err">Waktu bayi lahir wajib diisi.</div>
+        </div>
+        <div class="field">
+          <label>Kondisi Persalinan</label>
+          <select id="bl_persalinan"></select>
+        </div>
+        <div class="field" id="bl_persalinan_lain_field" style="display:none;grid-column:1 / -1;">
+          <label class="req">Kondisi Persalinan Lainnya</label>
+          <input type="text" id="bl_persalinan_lain" placeholder="Tuliskan kondisi persalinan lainnya">
+          <div class="errmsg" id="bl_persalinan_lain_err">Wajib diisi.</div>
+        </div>
+        <div class="field">
+          <label>Kondisi Bayi</label>
+          <div class="radio-group">
+            <label class="radio-opt"><input type="radio" name="bl_kondisi" value="Menangis"> Menangis</label>
+            <label class="radio-opt"><input type="radio" name="bl_kondisi" value="Tidak Menangis"> Tidak Menangis</label>
+          </div>
+        </div>
+        <div class="field">
+          <label>Jenis Kelamin</label>
+          <select id="bl_jk">
+            <option value="">Jenis Kelamin</option>
+            <option>Laki-laki</option>
+            <option>Perempuan</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Berat Badan</label>
+          <div class="unit-input"><input type="text" inputmode="decimal" id="bl_berat" placeholder=""><span class="unit">gram</span></div>
+          <div class="errmsg" id="bl_berat_err">Berat badan tidak boleh bernilai negatif.</div>
+        </div>
+        <div class="field">
+          <label>Panjang Badan</label>
+          <div class="unit-input"><input type="text" inputmode="decimal" id="bl_panjang" placeholder=""><span class="unit">cm</span></div>
+          <div class="errmsg" id="bl_panjang_err">Panjang badan tidak boleh bernilai negatif.</div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-outline" id="bl-batal" type="button">Batal</button>
+      <button class="btn btn-primary" id="bl-simpan" type="button">Simpan</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast-wrap"></div>
+
+<script>
+/* ============================================================
+   PARTOGRAF DIGITAL
+   Kode dibuat sesederhana mungkin supaya mudah dibaca.
+   Bagian-bagiannya: data pilihan, fungsi bantu, tab,
+   logika tiap tab, grafik, dan validasi simpan.
+   ============================================================ */
+
+/* Nama petugas yang sedang login (dipakai untuk isi otomatis) */
+const LOGGED_IN_USER = "Siti Aminah, A.Md.Keb.";
+
+/* ============================================================
+   1. DAFTAR PILIHAN UNTUK DROPDOWN
+   ============================================================ */
+const KETUBAN_OPTS = [
+  "Utuh",
+  "Pecah, Air Jernih",
+  "Pecah, Air campur mekonium",
+  "Pecah, Air campur darah",
+  "Pecah, Air kering"
+];
+const PENYUSUPAN_OPTS = [
+  "0 (Tulang Kepala Janin Terpisah)",
+  "1 (Tulang Kepala bersentuhan)",
+  "2 (Tulang Kepala tumpang tindih tapi terpisah)",
+  "3 (Tulang Kepala tumpang tindih dan tidak bisa dipisahkan)"
+];
+const DURASI_OPTS    = ["< 20 detik", "20–40 detik", "> 40 detik"];
+const PENURUNAN_OPTS = ["5/5", "4/5", "3/5", "2/5", "1/5", "0/5"];
+const URINE_OPTS     = ["Normal", "+Protein", "+Aseton"];
+const RUJUK_OPTS     = ["Tidak Rujuk", "Rujuk Kala I", "Rujuk Kala II", "Rujuk Kala III", "Rujuk Kala IV"];
+const TEMPAT_OPTS    = ["Rumah Sakit", "Puskesmas", "Rumah Ibu", "Klinik", "Ambulance", "Kendaraan", "Lainnya"];
+const PENDAMPING_OPTS = ["Suami", "Keluarga", "Bidan", "Tidak Ada", "Dukun", "Lainnya"];
+const LASERASI_LOKASI = ["Perineum", "Vagina", "Serviks", "Lainnya"];
+const DERAJAT_OPTS    = ["1", "2", "3", "4"];
+const KONDISI_BAYI_OPTS = ["Normal", "Biru", "Lemas", "Asfiksia ringan", "Asfiksia berat"];
+
+/* Mengisi satu dropdown dengan daftar pilihan.
+   withPlaceholder = teks pilihan pertama yang kosong (boleh diabaikan). */
+function fillSelect(el, opts, withPlaceholder) {
+  if (!el) return;
+  el.innerHTML = "";
+  if (withPlaceholder) {
+    const o = document.createElement("option");
+    o.value = "";
+    o.textContent = withPlaceholder;
+    el.appendChild(o);
+  }
+  for (let i = 0; i < opts.length; i++) {
+    const o = document.createElement("option");
+    o.value = opts[i];
+    o.textContent = opts[i];
+    el.appendChild(o);
+  }
+}
+
+/* Isi semua dropdown ketuban (ada 2: kondisi awal & pemantauan) */
+document.querySelectorAll(".ketuban-select").forEach(function (s) {
+  fillSelect(s, KETUBAN_OPTS);
+});
+fillSelect(document.getElementById("m_penyusupan"), PENYUSUPAN_OPTS);
+fillSelect(document.getElementById("m_durasi"),     DURASI_OPTS);
+fillSelect(document.getElementById("m_penurunan"),  PENURUNAN_OPTS);
+fillSelect(document.getElementById("m_urine"),      URINE_OPTS);
+fillSelect(document.getElementById("c_rujuk"),      RUJUK_OPTS);
+fillSelect(document.getElementById("c_tempat"),     TEMPAT_OPTS);
+fillSelect(document.getElementById("c_pendamping"), PENDAMPING_OPTS);
+fillSelect(document.getElementById("k3_lokasi"),    LASERASI_LOKASI);
+fillSelect(document.getElementById("k3_derajat"),   DERAJAT_OPTS);
+fillSelect(document.getElementById("b_kondisi"),    KONDISI_BAYI_OPTS);
+
+/* ============================================================
+   2. FUNGSI BANTU
+   ============================================================ */
+/* ambil elemen berdasarkan id (biar tidak menulis panjang terus) */
+function $(id) {
+  return document.getElementById(id);
+}
+
+/* tambahkan 0 di depan angka <10, contoh 5 -> "05" */
+function pad(n) {
+  return String(n).padStart(2, "0");
+}
+
+/* tanggal hari ini dalam format YYYY-MM-DD */
+function nowDate() {
+  const d = new Date();
+  return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+}
+
+/* jam sekarang dalam format HH:MM */
+function nowTime() {
+  const d = new Date();
+  return pad(d.getHours()) + ":" + pad(d.getMinutes());
+}
+
+/* apakah pilihan ketuban berarti "pecah"? */
+function isPecah(v) {
+  return v && v.indexOf("Pecah") === 0;
+}
+
+/* tampilkan / sembunyikan pesan error pada sebuah field */
+function setError(inputId, errId, show) {
+  const i = $(inputId);
+  const e = $(errId);
+  if (i) i.classList.toggle("err", show);
+  if (e) e.classList.toggle("show", show);
+}
+
+/* ambil nilai radio button yang dipilih, atau null kalau belum dipilih */
+function radioVal(name) {
+  const r = document.querySelector('input[name="' + name + '"]:checked');
+  return r ? r.value : null;
+}
+
+/* ubah input angka berkoma menjadi titik, contoh "3200,5" -> "3200.5" */
+function bersihkanAngka(v) {
+  return (v || "").trim().replace(",", ".");
+}
+
+/* cek angka badan bayi: boleh kosong, tapi kalau diisi harus angka >= 0 (tidak negatif) */
+function angkaBadanValid(v) {
+  const s = bersihkanAngka(v);
+  if (s === "") return true;        /* kosong dibolehkan */
+  const n = Number(s);
+  return !isNaN(n) && n >= 0;       /* harus angka dan tidak negatif */
+}
+
+/* tampilkan notifikasi kecil di bawah layar (toast) */
+function toast(msg, type) {
+  const wrap = $("toast-wrap");
+  const t = document.createElement("div");
+  t.className = "toast";
+  if (type) t.classList.add(type);
+
+  let ic = "";
+  if (type === "err") ic = "⚠";
+  else if (type === "ok") ic = "✓";
+
+  t.innerHTML = (ic ? '<span class="ic">' + ic + "</span>" : "") + "<span>" + msg + "</span>";
+  wrap.appendChild(t);
+
+  /* munculkan dengan animasi */
+  setTimeout(function () { t.classList.add("show"); }, 10);
+
+  /* sembunyikan lalu hapus setelah beberapa detik */
+  const lama = (type === "err") ? 4200 : 2600;
+  setTimeout(function () {
+    t.classList.remove("show");
+    setTimeout(function () { t.remove(); }, 300);
+  }, lama);
+}
+
+/* ============================================================
+   3. PINDAH TAB
+   ============================================================ */
+/* Tombol Simpan hanya muncul di tab Kondisi Awal & Catatan Persalinan */
+function updateFooterForTab(name) {
+  if (name === "awal" || name === "catatan") {
+    $("btn-simpan").style.display = "";
+  } else {
+    $("btn-simpan").style.display = "none";
+  }
+}
+
+document.querySelectorAll(".tab").forEach(function (tab) {
+  tab.addEventListener("click", function () {
+    /* matikan semua tab dan panel dulu */
+    document.querySelectorAll(".tab").forEach(function (t) { t.classList.remove("active"); });
+    document.querySelectorAll(".tab-panel").forEach(function (p) { p.classList.remove("active"); });
+
+    /* aktifkan tab yang diklik */
+    tab.classList.add("active");
+    $("tab-" + tab.dataset.tab).classList.add("active");
+    updateFooterForTab(tab.dataset.tab);
+
+    /* kalau pindah ke tab grafik, gambar ulang grafiknya */
+    if (tab.dataset.tab === "grafik") renderCharts();
+  });
+});
+
+/* ============================================================
+   4. TAB 1 - KONDISI AWAL
+   ============================================================ */
+/* isi otomatis waktu sekarang dan petugas login */
+$("aw_tgl").value = nowDate();
+$("aw_jam").value = nowTime();
+$("aw_petugas").value = LOGGED_IN_USER;
+
+/* Kalau ketuban "pecah", field waktu pecah dibuka. Kalau tidak, dikunci. */
+function syncKetubanField(selectId, fieldId, tglId, jamId, errId) {
+  const pecah = isPecah($(selectId).value);
+  const tgl = $(tglId);
+  const jam = $(jamId);
+
+  $(fieldId).classList.toggle("disabled", !pecah);
+  tgl.disabled = !pecah;
+  jam.disabled = !pecah;
+
+  if (!pecah) {
+    tgl.value = "";
+    jam.value = "";
+    if (errId) setError(tglId, errId, false);
+  }
+}
+$("aw_ketuban").addEventListener("change", function () {
+  syncKetubanField("aw_ketuban", "aw_pecah_field", "aw_pecah_tgl", "aw_pecah_jam", "aw_pecah_err");
+});
+syncKetubanField("aw_ketuban", "aw_pecah_field", "aw_pecah_tgl", "aw_pecah_jam", "aw_pecah_err");
+
+/* data dasar dari tab Kondisi Awal (dipakai untuk isi otomatis tab pemantauan) */
+function getBaseline() {
+  return {
+    ketuban: $("aw_ketuban").value,
+    pecahTgl: $("aw_pecah_tgl").value,
+    pecahJam: $("aw_pecah_jam").value,
+    mulesTgl: $("aw_mules_tgl").value,
+    mulesJam: $("aw_mules_jam").value
+  };
+}
+
+/* ============================================================
+   5. TAB 2 - INPUT PEMANTAUAN
+   ============================================================ */
+let entries = [];     /* semua data pemantauan yang sudah disimpan */
+let lastEntry = null; /* data terakhir, untuk isi otomatis form berikutnya */
+let bayiLahir = null; /* data bayi lahir; jam-nya jadi batas akhir monitoring */
+
+/* isi tanggal & jam pemantauan dengan waktu sekarang */
+function initMonitorTime() {
+  $("m_tgl").value = nowDate();
+  $("m_jam").value = nowTime();
+}
+$("m_petugas").value = LOGGED_IN_USER;
+initMonitorTime();
+
+/* buka/kunci field waktu pecah pada tab pemantauan */
+function syncMonitorKetuban() {
+  const pecah = isPecah($("m_ketuban").value);
+  const tgl = $("m_pecah_tgl");
+  const jam = $("m_pecah_jam");
+
+  $("m_pecah_field").classList.toggle("disabled", !pecah);
+  tgl.disabled = !pecah;
+  jam.disabled = !pecah;
+
+  if (!pecah) {
+    tgl.value = "";
+    jam.value = "";
+  }
+}
+$("m_ketuban").addEventListener("change", syncMonitorKetuban);
+
+/* ubah data dasar menjadi bentuk entry (atau null kalau ketuban kosong) */
+function baselineToEntry() {
+  const b = getBaseline();
+  if (!b.ketuban) return null;
+  return { ketuban: b.ketuban, pecahTgl: b.pecahTgl, pecahJam: b.pecahJam };
+}
+
+/* isi form pemantauan otomatis dari data terakhir / data dasar */
+function prefillMonitoring() {
+  const src = lastEntry || baselineToEntry();
+  if (src) {
+    $("m_ketuban").value = src.ketuban || "Utuh";
+    syncMonitorKetuban();
+
+    if (isPecah(src.ketuban)) {
+      $("m_pecah_tgl").value = src.pecahTgl || "";
+      $("m_pecah_jam").value = src.pecahJam || "";
+    }
+    if (src.penyusupan) $("m_penyusupan").value = src.penyusupan;
+    if (src.djj)        $("m_djj").value = src.djj;
+    if (src.kontraksi)  $("m_kontraksi").value = src.kontraksi;
+    if (src.durasi)     $("m_durasi").value = src.durasi;
+    if (src.pembukaan)  $("m_pembukaan").value = src.pembukaan;
+    if (src.penurunan)  $("m_penurunan").value = src.penurunan;
+    if (src.nadi)       $("m_nadi").value = src.nadi;
+    if (src.suhu)       $("m_suhu").value = src.suhu;
+    if (src.td1)        $("m_td1").value = src.td1;
+    if (src.td2)        $("m_td2").value = src.td2;
+    if (src.urineCc)    $("m_urine_cc").value = src.urineCc;
+    if (src.urine)      $("m_urine").value = src.urine;
+    if (src.makan)      $("m_makan").value = src.makan;
+    if (src.minum)      $("m_minum").value = src.minum;
+  }
+  /* waktu selalu diisi waktu sekarang untuk pencatatan baru */
+  initMonitorTime();
+  $("m_petugas").value = LOGGED_IN_USER;
+  $("autofill-hint").style.display = entries.length ? "block" : "none";
+}
+
+/* tombol "Tambahkan ke grafik": cek field wajib lalu simpan */
+$("btn-add-graph").addEventListener("click", function () {
+  const djj = $("m_djj").value.trim();
+  const kontraksi = $("m_kontraksi").value.trim();
+  const nadi = $("m_nadi").value.trim();
+
+  let ok = true;
+  setError("m_djj", "m_djj_err", djj === "");
+  if (djj === "") ok = false;
+  setError("m_kontraksi", "m_kontraksi_err", kontraksi === "");
+  if (kontraksi === "") ok = false;
+  setError("m_nadi", "m_nadi_err", nadi === "");
+  if (nadi === "") ok = false;
+
+  if (!ok) {
+    toast("Lengkapi field wajib: DJJ, Kontraksi, dan Nadi Ibu.", "err");
+    return;
+  }
+
+  /* validasi kontraksi: hanya boleh 1-5 kali per 10 menit */
+  const kontraksiNum = +kontraksi;
+  if (kontraksiNum < 1 || kontraksiNum > 5) {
+    toast("Kontraksi hanya dapat diisi 1–5 kali per 10 menit.", "err");
+    return;
+  }
+
+  /* validasi pembukaan serviks: minimal 4, maksimal 10 (dimentokkan ke 10) */
+  if ($("m_pembukaan").value !== "") {
+    let p = +$("m_pembukaan").value;
+    if (p < 4) {
+      toast("Pembukaan serviks minimal 4 cm. Jika pembukaan masih di bawah 4 cm, silakan isi pemantauan HIS & DJJ.", "err");
+      return;
+    }
+    if (p > 10) {
+      $("m_pembukaan").value = 10;  /* mentokkan ke maksimal 10 */
+    }
+  }
+
+  /* kumpulkan obat & cairan dari semua baris */
+  const obatList = [];
+  document.querySelectorAll("#obat-rows .obat-row").forEach(function (r) {
+    const nama = r.querySelector(".obat-nama").value;
+    const jml = r.querySelector(".obat-jml").value;
+    if (nama) obatList.push({ nama: nama, jml: jml });
+  });
+
+  /* buat satu data pemantauan */
+  const entry = {
+    tgl: $("m_tgl").value, jam: $("m_jam").value, petugas: $("m_petugas").value,
+    ketuban: $("m_ketuban").value, pecahTgl: $("m_pecah_tgl").value, pecahJam: $("m_pecah_jam").value,
+    djj: +djj, penyusupan: $("m_penyusupan").value,
+    kontraksi: +kontraksi, durasi: $("m_durasi").value,
+    pembukaan: $("m_pembukaan").value ? +$("m_pembukaan").value : null,
+    penurunan: $("m_penurunan").value,
+    nadi: +nadi, suhu: $("m_suhu").value ? +$("m_suhu").value : null,
+    td1: $("m_td1").value ? +$("m_td1").value : null,
+    td2: $("m_td2").value ? +$("m_td2").value : null,
+    urineCc: $("m_urine_cc").value, urine: $("m_urine").value,
+    makan: $("m_makan").value, minum: $("m_minum").value,
+    oksUL: $("m_oks_ul").value, oksTetes: $("m_oks_tetes").value,
+    obat: obatList,
+    ts: new Date($("m_tgl").value + "T" + ($("m_jam").value || "00:00"))
+  };
+
+  /* tidak boleh input monitoring setelah waktu bayi lahir */
+  if (bayiLahir && entry.ts.getTime() > bayiLahir.ts.getTime()) {
+    toast("Waktu monitoring tidak boleh setelah waktu bayi lahir.", "err");
+    return;
+  }
+
+  entries.push(entry);
+  lastEntry = entry;
+  /* urutkan berdasarkan waktu pemeriksaan (timestamp) dari paling awal */
+  entries.sort(function (a, b) { return a.ts - b.ts; });
+  renderHistory();
+  renderCharts();
+  toast("Data pemantauan ditambahkan ke grafik.", "ok");
+
+  /* siapkan form berikutnya lalu pindah ke tab grafik */
+  prefillMonitoring();
+  document.querySelector('.tab[data-tab="grafik"]').click();
+});
+
+/* ============================================================
+   5b. BAYI LAHIR - modal informasi bayi baru lahir
+   ============================================================ */
+const PERSALINAN_OPTS = ["Spontan", "Tindakan Vakum", "Forceps", "Seksio Sesarea", "Lainnya"];
+fillSelect($("bl_persalinan"), PERSALINAN_OPTS);
+
+/* Kondisi Persalinan "Lainnya": tampilkan field tambahan & wajib diisi.
+   Bila diganti ke pilihan lain, field disembunyikan dan dikosongkan. */
+function syncBLPersalinan() {
+  const lain = ($("bl_persalinan").value === "Lainnya");
+  $("bl_persalinan_lain_field").style.display = lain ? "block" : "none";
+  if (!lain) {
+    $("bl_persalinan_lain").value = "";
+    setError("bl_persalinan_lain", "bl_persalinan_lain_err", false);
+  }
+}
+$("bl_persalinan").addEventListener("change", syncBLPersalinan);
+syncBLPersalinan();
+
+/* buka modal (isi waktu default = sekarang bila masih kosong) */
+$("btn-bayi-lahir").addEventListener("click", function () {
+  if (!$("bl_tgl").value) $("bl_tgl").value = nowDate();
+  if (!$("bl_jam").value) $("bl_jam").value = nowTime();
+  $("modal-bayi").classList.add("show");
+});
+
+/* tombol Batal: tutup modal tanpa menyimpan */
+$("bl-batal").addEventListener("click", function () {
+  $("modal-bayi").classList.remove("show");
+});
+
+/* tombol Simpan: validasi lalu simpan data bayi lahir ke state */
+$("bl-simpan").addEventListener("click", function () {
+  const tgl = $("bl_tgl").value;
+  const jam = $("bl_jam").value;
+  const masalah = [];
+
+  /* Waktu wajib diisi (dipakai sebagai batas akhir monitoring) */
+  if (!tgl || !jam) {
+    setError("bl_tgl", "bl_waktu_err", true);
+    masalah.push("Waktu Bayi Lahir");
+  } else {
+    setError("bl_tgl", "bl_waktu_err", false);
+  }
+
+  /* Kondisi Persalinan Lainnya wajib diisi bila pilihannya "Lainnya" */
+  if ($("bl_persalinan").value === "Lainnya" && !$("bl_persalinan_lain").value.trim()) {
+    setError("bl_persalinan_lain", "bl_persalinan_lain_err", true);
+    masalah.push("Kondisi Persalinan Lainnya");
+  } else {
+    setError("bl_persalinan_lain", "bl_persalinan_lain_err", false);
+  }
+
+  /* Berat & Panjang badan tidak boleh negatif */
+  if (!angkaBadanValid($("bl_berat").value)) {
+    setError("bl_berat", "bl_berat_err", true);
+    masalah.push("Berat Badan");
+  } else {
+    setError("bl_berat", "bl_berat_err", false);
+  }
+  if (!angkaBadanValid($("bl_panjang").value)) {
+    setError("bl_panjang", "bl_panjang_err", true);
+    masalah.push("Panjang Badan");
+  } else {
+    setError("bl_panjang", "bl_panjang_err", false);
+  }
+
+  if (masalah.length) {
+    toast("Lengkapi/periksa: " + masalah.join(", "), "err");
+    return;
+  }
+
+  bayiLahir = {
+    tgl: tgl,
+    jam: jam,
+    persalinan: $("bl_persalinan").value,
+    persalinanLain: $("bl_persalinan_lain").value,
+    kondisi: radioVal("bl_kondisi"),
+    jk: $("bl_jk").value,
+    berat: bersihkanAngka($("bl_berat").value),
+    panjang: bersihkanAngka($("bl_panjang").value),
+    ts: new Date(tgl + "T" + jam)
+  };
+
+  $("modal-bayi").classList.remove("show");
+  toast("Informasi bayi lahir telah disimpan", "ok");
+});
+
+/* ============================================================
+   6. GARIS PARTOGRAF (hanya untuk grafik)
+   - Garis waspada : mulai 4 cm pada jam ke-0, naik 1 cm/jam (maks 10)
+   - Garis bertindak: kosong sebelum jam ke-4, lalu mulai 4 cm
+   ============================================================ */
+function elapsedHours(entry) {
+  if (!entries.length) return 0;
+  const t0 = entries[0].ts;
+  return Math.max(0, (entry.ts - t0) / 3600000);
+}
+function waspadaLine(h) {
+  return Math.min(10, 4 + h);
+}
+function bertindakLine(h) {
+  if (h < 4) return null;
+  return Math.min(10, 4 + (h - 4));
+}
+
+/* ============================================================
+   7. RIWAYAT PEMANTAUAN (panel kanan tab grafik)
+   ============================================================ */
+/* ubah tanggal YYYY-MM-DD menjadi DD / MM / YYYY */
+function fmtDate(d) {
+  if (!d) return "-";
+  const p = d.split("-");
+  return p[2] + " / " + p[1] + " / " + p[0];
+}
+
+function renderHistory() {
+  const wrap = $("history-list");
+
+  if (!entries.length) {
+    wrap.innerHTML = '<div class="hist-empty">Belum ada data pemantauan. Tambahkan dari tab <b>Input Pemantauan</b>.</div>';
+    return;
+  }
+
+  wrap.innerHTML = "";
+  /* tampilkan dari yang terbaru */
+  const urut = entries.slice().reverse();
+  urut.forEach(function (e) {
+    const div = document.createElement("div");
+    div.className = "hist-item";
+
+    /* teks oksitosin */
+    const oksParts = [];
+    if (e.oksUL) oksParts.push(e.oksUL + " U/L");
+    if (e.oksTetes) oksParts.push(e.oksTetes + " tetes/menit");
+    const oksText = oksParts.length ? oksParts.join(" • ") : "Tidak diberikan";
+
+    /* daftar baris isi riwayat */
+    const rows = [
+      ["Ketuban", e.ketuban],
+      ["DJJ", e.djj + " kali/menit"],
+      ["Kontraksi", e.kontraksi + " kali/10 menit"],
+      ["Durasi Kontraksi", e.durasi],
+      ["Pembukaan Serviks", e.pembukaan != null ? e.pembukaan + " cm" : "-"],
+      ["Penurunan Kepala", e.penurunan],
+      ["Nadi Ibu", e.nadi + " kali/menit"],
+      ["Tekanan Darah Ibu", (e.td1 != null && e.td2 != null) ? e.td2 + "/" + e.td1 + " mmHg" : "-"],
+      ["Suhu Ibu", e.suhu != null ? e.suhu + " ° C" : "-"],
+      ["Oksitosin", oksText]
+    ];
+    if (e.obat && e.obat.length) {
+      const daftarObat = e.obat.map(function (o) {
+        return o.nama + (o.jml ? " (" + o.jml + ")" : "");
+      });
+      rows.push(["Obat / Cairan", daftarObat.join(", ")]);
+    }
+
+    let html = "<h4>" + fmtDate(e.tgl) + " - " + (e.jam || "") + "</h4>";
+    rows.forEach(function (r) {
+      html += '<div class="hist-row"><span class="lbl">' + r[0] + "</span><span>" + r[1] + "</span></div>";
+    });
+    div.innerHTML = html;
+    wrap.appendChild(div);
+  });
+}
+
+/* ============================================================
+   8. GRAFIK (memakai Chart.js)
+   ============================================================ */
+let chartDJJ, chartPartogram, chartIbu;
+const BLUE = "#2370d8", GREEN = "#2fa84f", ORANGE = "#e8920c", RED = "#d93636";
+
+/* label sumbu X = tanggal + jam tiap pemantauan */
+function labels() {
+  return entries.map(function (e) {
+    const tgl = e.tgl || "";
+    return tgl.slice(8) + "/" + tgl.slice(5, 7) + "\n" + (e.jam || "");
+  });
+}
+
+/* pengaturan dasar grafik (min/max sumbu Y, jarak, legend yang disembunyikan) */
+function baseOpts(min, max, step, hideLegend) {
+  return {
+    responsive: true, maintainAspectRatio: false,
+    layout: { padding: { top: 6 } },
+    scales: {
+      y: { min: min, max: max, ticks: { stepSize: step, color: "#6b7280" }, grid: { color: "#dbe6f5" }, border: { display: false } },
+      x: { ticks: { color: "#444", maxRotation: 0, font: { size: 11 } }, grid: { color: "#dbe6f5" }, border: { display: false } }
+    },
+    plugins: {
+      legend: {
+        position: "bottom",
+        labels: {
+          boxWidth: 24, usePointStyle: false, color: "#444", font: { size: 12 },
+          filter: function (item) { return !(hideLegend || []).includes(item.text); }
+        }
+      },
+      tooltip: { enabled: true }
+    },
+    backgroundColor: "#eef4fc"
+  };
+}
+
+/* beri warna latar pada area grafik */
+const bgPlugin = {
+  id: "bg",
+  beforeDraw: function (c) {
+    const ctx = c.ctx;
+    const area = c.chartArea;
+    if (!area) return;
+    ctx.save();
+    ctx.fillStyle = "#eef4fc";
+    ctx.fillRect(area.left, area.top, area.width, area.height);
+    ctx.restore();
+  }
+};
+Chart.register(bgPlugin);
+
+/* buat grafik baru; kalau sudah ada, hapus dulu yang lama */
+function buatChart(lama, canvasId, cfg) {
+  if (lama) lama.destroy();
+  return new Chart($(canvasId).getContext("2d"), cfg);
+}
+
+/* gambar ketiga grafik */
+function renderCharts() {
+  const labs = entries.length ? labels() : ["", ""];
+
+  /* ---- Grafik DJJ ---- */
+  const djjData = entries.map(function (e) { return e.djj; });
+  const cfgDJJ = {
+    type: "line",
+    data: {
+      labels: labs,
+      datasets: [
+        { label: "DJJ (X)", data: djjData, borderColor: BLUE, backgroundColor: BLUE, pointStyle: "crossRot", pointRadius: 6, pointBorderWidth: 2, tension: 0 },
+        { label: "Batas Normal Bawah (120)", data: labs.map(function () { return 120; }), borderColor: ORANGE, borderDash: [6, 5], pointRadius: 0, borderWidth: 2 },
+        { label: "Batas Normal Atas (160)", data: labs.map(function () { return 160; }), borderColor: RED, borderDash: [6, 5], pointRadius: 0, borderWidth: 2 }
+      ]
+    },
+    options: baseOpts(80, 200, 10)
+  };
+
+  /* ---- Grafik Partogram ---- */
+  const pembData = entries.map(function (e) { return e.pembukaan; });
+  const penData = entries.map(function (e) { return e.penurunan ? parseInt(e.penurunan) : null; });
+  const waspada = entries.length ? entries.map(function (e) { return waspadaLine(elapsedHours(e)); }) : [4, 10];
+  const bertindak = entries.length ? entries.map(function (e) { return bertindakLine(elapsedHours(e)); }) : [null, 4];
+  const cfgPart = {
+    type: "line",
+    data: {
+      labels: labs,
+      datasets: [
+        { label: "Pembukaan Serviks (x)", data: pembData, borderColor: BLUE, backgroundColor: BLUE, pointStyle: "crossRot", pointRadius: 6, pointBorderWidth: 2, spanGaps: true },
+        { label: "Penurunan Kepala (o)", data: penData, borderColor: GREEN, backgroundColor: GREEN, pointStyle: "circle", pointRadius: 6, spanGaps: true, showLine: false },
+        { label: "Garis Waspada", data: waspada, borderColor: ORANGE, borderDash: [7, 5], pointRadius: 0, borderWidth: 2 },
+        { label: "Garis Bertindak", data: bertindak, borderColor: RED, borderDash: [7, 5], pointRadius: 0, borderWidth: 2, spanGaps: false }
+      ]
+    },
+    options: baseOpts(0, 10, 1)
+  };
+
+  /* ---- Grafik Kondisi Ibu ---- */
+  const nadiData = entries.map(function (e) { return e.nadi; });
+  const sisData = entries.map(function (e) { return e.td2; });  /* sistolik */
+  const diaData = entries.map(function (e) { return e.td1; });  /* diastolik */
+  const cfgIbu = {
+    type: "line",
+    data: {
+      labels: labs,
+      datasets: [
+        { label: "Nadi (o)", data: nadiData, borderColor: GREEN, backgroundColor: GREEN, pointStyle: "circle", pointRadius: 6, spanGaps: true },
+        { label: "TD Sistolik", data: sisData, borderColor: ORANGE, backgroundColor: ORANGE, pointStyle: "triangle", pointRadius: 7, showLine: false, spanGaps: true },
+        { label: "TD Diastolik", data: diaData, borderColor: BLUE, backgroundColor: BLUE, pointStyle: "triangle", rotation: 180, pointRadius: 7, showLine: false, spanGaps: true },
+        { label: "TD Normal (80-120)", data: labs.map(function () { return 120; }), borderColor: RED, borderDash: [6, 5], pointRadius: 0, borderWidth: 1.5 },
+        { label: "_dia", data: labs.map(function () { return 80; }), borderColor: RED, borderDash: [6, 5], pointRadius: 0, borderWidth: 1.5 }
+      ]
+    },
+    options: baseOpts(60, 180, 10, ["_dia"])
+  };
+
+  chartDJJ = buatChart(chartDJJ, "chartDJJ", cfgDJJ);
+  chartPartogram = buatChart(chartPartogram, "chartPartogram", cfgPart);
+  chartIbu = buatChart(chartIbu, "chartIbu", cfgIbu);
+}
+
+/* ============================================================
+   9. TAB 4 - CATATAN PERSALINAN (logika tampil/sembunyi field)
+   ============================================================ */
+
+/* Catatan Rujuk: kalau bukan "Tidak Rujuk", alasan wajib diisi */
+function syncRujuk() {
+  const tidak = ($("c_rujuk").value === "Tidak Rujuk");
+  const inp = $("c_rujuk_detail");
+  const label = document.querySelector("#c_rujuk_detail_field label");
+
+  $("c_rujuk_detail_field").classList.toggle("disabled", tidak);
+  inp.disabled = tidak;
+  label.classList.toggle("req", !tidak);
+  label.classList.toggle("flabel", tidak);
+
+  if (tidak) {
+    inp.value = "";
+    setError("c_rujuk_detail", "c_rujuk_detail_err", false);
+  }
+}
+$("c_rujuk").addEventListener("change", syncRujuk);
+syncRujuk();
+
+/* Tempat Persalinan: tampilkan field "Lainnya" bila dipilih Lainnya */
+$("c_tempat").addEventListener("change", function () {
+  $("c_tempat_lain_field").style.display = ($("c_tempat").value === "Lainnya") ? "block" : "none";
+});
+
+/* Pendamping: tampilkan field "Lainnya" bila dipilih Lainnya */
+$("c_pendamping").addEventListener("change", function () {
+  $("c_pendamping_lain_field").style.display = ($("c_pendamping").value === "Lainnya") ? "block" : "none";
+});
+
+/* Kala III - Oksitosin: bila Ya, waktu wajib & pemberian ulang dibuka */
+function syncOksitosin() {
+  const ya = (radioVal("k3_oks") === "ya");
+
+  /* field waktu pemberian */
+  const wi = $("k3_oks_waktu");
+  $("k3_oks_waktu_field").classList.toggle("disabled", !ya);
+  wi.disabled = !ya;
+  document.querySelector("#k3_oks_waktu_field label").classList.toggle("req", ya);
+  if (!ya) {
+    wi.value = "";
+    setError("k3_oks_waktu", "k3_oks_waktu_err", false);
+  }
+
+  /* field pemberian oksitosin ulang */
+  const fs = $("k3_oks_ulang_fs");
+  const ui = $("k3_oks_ulang_alasan");
+  $("k3_oks_ulang_field").classList.toggle("disabled", !ya);
+  fs.disabled = !ya;
+  ui.disabled = !ya;
+  if (!ya) {
+    document.querySelectorAll('input[name="k3_oks_ulang"]').forEach(function (r) { r.checked = false; });
+    ui.value = "";
+  }
+}
+document.querySelectorAll('input[name="k3_oks"]').forEach(function (r) {
+  r.addEventListener("change", syncOksitosin);
+});
+syncOksitosin();
+
+/* Penegangan tali pusat: bila Ya, alasan dibuka & wajib */
+function syncTali() {
+  const ya = (radioVal("k3_tali") === "ya");
+  const inp = $("k3_tali_alasan");
+  inp.disabled = !ya;
+  if (!ya) {
+    inp.value = "";
+    setError("k3_tali_alasan", "k3_tali_err", false);
+  }
+}
+document.querySelectorAll('input[name="k3_tali"]').forEach(function (r) {
+  r.addEventListener("change", syncTali);
+});
+
+/* Masase fundus uteri: bila Tidak, alasan dibuka & wajib */
+function syncMasase() {
+  const tidak = (radioVal("k3_masase") === "tidak");
+  const inp = $("k3_masase_alasan");
+  inp.disabled = !tidak;
+  if (!tidak) {
+    inp.value = "";
+    setError("k3_masase_alasan", "k3_masase_err", false);
+  }
+}
+document.querySelectorAll('input[name="k3_masase"]').forEach(function (r) {
+  r.addEventListener("change", syncMasase);
+});
+
+/* Atoni uteri: bila Ya, detail tindakan dibuka & wajib */
+function syncAtoni() {
+  const ya = (radioVal("k3_atoni") === "ya");
+  const inp = $("k3_atoni_detail");
+  inp.disabled = !ya;
+  if (!ya) {
+    inp.value = "";
+    setError("k3_atoni_detail", "k3_atoni_err", false);
+  }
+}
+document.querySelectorAll('input[name="k3_atoni"]').forEach(function (r) {
+  r.addEventListener("change", syncAtoni);
+});
+
+/* Laserasi: bila Ya, tampilkan detail (lokasi, derajat, tindakan) */
+function syncLaserasi() {
+  const ya = (radioVal("k3_laserasi") === "ya");
+  $("k3_laserasi_detail").style.display = ya ? "block" : "none";
+  if (!ya) {
+    $("k3_lokasi_lain_field").style.display = "none";
+  }
+}
+document.querySelectorAll('input[name="k3_laserasi"]').forEach(function (r) {
+  r.addEventListener("change", syncLaserasi);
+});
+$("k3_lokasi").addEventListener("change", function () {
+  $("k3_lokasi_lain_field").style.display = ($("k3_lokasi").value === "Lainnya") ? "block" : "none";
+});
+
+/* Bayi: bila ada penyulit, field detail penyulit dibuka & wajib */
+function syncBayiPenilaian() {
+  const penyulit = (radioVal("b_nilai") === "penyulit");
+  const inp = $("b_penyulit");
+  inp.disabled = !penyulit;
+  if (!penyulit) {
+    inp.value = "";
+    setError("b_penyulit", "b_penyulit_err", false);
+  }
+}
+document.querySelectorAll('input[name="b_nilai"]').forEach(function (r) {
+  r.addEventListener("change", syncBayiPenilaian);
+});
+
+/* Bayi: checkbox tindakan "Lainnya" membuka kotak isian */
+$("b_tindakan_lain_cb").addEventListener("change", function (e) {
+  const inp = $("b_tindakan_lain");
+  inp.disabled = !e.target.checked;
+  if (!e.target.checked) inp.value = "";
+});
+
+/* ============================================================
+   10. NILAI DEFAULT (Catatan Persalinan)
+   ============================================================ */
+/* pilih radio button tertentu */
+function setRadio(name, val) {
+  const r = document.querySelector('input[name="' + name + '"][value="' + val + '"]');
+  if (r) r.checked = true;
+}
+
+setRadio("k2_epis", "tidak");
+setRadio("k2_gawat", "tidak");
+setRadio("k2_distorsi", "tidak");
+$("c_pendamping").value = "Suami";
+/* Pemberian Oksitosin: sengaja dibiarkan kosong (wajib dipilih) */
+setRadio("k3_tali", "tidak");
+setRadio("k3_masase", "ya");
+setRadio("k3_atoni", "tidak");
+setRadio("k3_plasenta", "ya");
+setRadio("k3_plasenta30", "tidak");
+/* Laserasi: sengaja dibiarkan kosong (wajib dipilih) */
+$("b_kondisi").value = "Normal";
+setRadio("b_nilai", "baik");
+$("b_jk").value = "";              /* wajib dipilih */
+setRadio("b_asi", "tidak");
+
+/* jalankan semua sync supaya kondisi awal konsisten */
+syncOksitosin();
+syncTali();
+syncMasase();
+syncAtoni();
+syncLaserasi();
+syncBayiPenilaian();
+$("c_pendamping_lain_field").style.display = "none";
+
+/* ============================================================
+   11. KALA IV - tabel pemantauan pasca persalinan
+   ============================================================ */
+/* isi satu baris tabel kala IV */
+function kala4RowHTML(jamKe) {
+  return '' +
+    '<td><input type="number" min="1" placeholder="' + (jamKe || "") + '"></td>' +
+    '<td><input type="time"></td>' +
+    '<td><input type="text" class="td-input" placeholder="120/80" maxlength="7"></td>' +
+    '<td><input type="number" placeholder="80 kali/menit"></td>' +
+    '<td><input type="number" step="0.1" placeholder="37 °C"></td>' +
+    '<td><input type="text" placeholder="1–2 jari"></td>' +
+    '<td><select><option value="">-</option><option>Ada</option><option>Tidak Ada</option></select></td>' +
+    '<td><select><option value="">-</option><option>Penuh</option><option>Kosong</option></select></td>' +
+    '<td><input type="text" placeholder="±100 cc"></td>';
+}
+
+/* tambah baris baru ke tabel kala IV */
+function addKala4Row() {
+  const tb = $("kala4-body");
+  const jamKe = tb.children.length + 1;
+  const tr = document.createElement("tr");
+  tr.innerHTML = kala4RowHTML(jamKe);
+  tb.appendChild(tr);
+
+  /* aktifkan format otomatis "/" pada kolom Tekanan Darah baris ini */
+  const td = tr.querySelector(".td-input");
+  td.addEventListener("input", formatTD);
+}
+
+/* tambahkan tanda "/" otomatis untuk tekanan darah, contoh 12080 -> 120/80 */
+function formatTD(e) {
+  let v = e.target.value.replace(/[^0-9/]/g, "");
+  const digits = v.replace(/\//g, "");
+  if (digits.length > 3 && v.indexOf("/") === -1) {
+    v = digits.slice(0, 3) + "/" + digits.slice(3, 6);
+  }
+  e.target.value = v;
+}
+$("btn-kala4-add").addEventListener("click", addKala4Row);
+addKala4Row(); /* satu baris awal */
+
+/* ============================================================
+   12. OBAT & CAIRAN - baris yang bisa ditambah
+   ============================================================ */
+const OBAT_OPTS = ["RL (Ringer Laktat)", "NaCl 0,9%", "Dextrose 5%", "Oksitosin"];
+
+function addObatRow() {
+  const wrap = $("obat-rows");
+  const row = document.createElement("div");
+  row.className = "obat-row";
+
+  let optionsHTML = '<option value="">- Pilih -</option>';
+  OBAT_OPTS.forEach(function (o) { optionsHTML += "<option>" + o + "</option>"; });
+
+  row.innerHTML =
+    '<select class="grow obat-nama">' + optionsHTML + "</select>" +
+    '<input type="number" class="obat-jml" placeholder="0" style="width:90px;">' +
+    '<button class="btn-icon btn-icon-muted obat-del" title="Hapus" type="button">&#128465;</button>' +
+    '<button class="btn-icon obat-add" title="Tambah baris" type="button">+</button>';
+  wrap.appendChild(row);
+
+  /* tombol tambah baris */
+  row.querySelector(".obat-add").addEventListener("click", addObatRow);
+
+  /* tombol hapus baris (kalau tinggal 1 baris, cukup dikosongkan) */
+  row.querySelector(".obat-del").addEventListener("click", function () {
+    if ($("obat-rows").children.length > 1) {
+      row.remove();
+    } else {
+      row.querySelector(".obat-nama").value = "";
+      row.querySelector(".obat-jml").value = "";
+    }
+  });
+}
+addObatRow(); /* satu baris awal */
+
+/* ============================================================
+   13. SIMPAN - validasi sesuai tab yang aktif
+   ============================================================ */
+/* Fungsi bantu validasi: kalau "kosong" true, tandai error & catat namanya. */
+function cekWajib(kosong, inputId, errId, namaField, masalah) {
+  if (kosong) {
+    setError(inputId, errId, true);
+    masalah.push(namaField);
+  } else {
+    setError(inputId, errId, false);
+  }
+}
+
+/* validasi tab Kondisi Awal */
+function validateKondisiAwal() {
+  const masalah = [];
+
+  cekWajib(!$("aw_tgl").value || !$("aw_jam").value, "aw_tgl", "aw_tgl_err", "Waktu Pencatatan Awal", masalah);
+  cekWajib(!$("aw_g").value || !$("aw_p").value || !$("aw_a").value, "aw_g", "aw_gpa_err", "G / P / A", masalah);
+  cekWajib(!$("aw_mules_tgl").value || !$("aw_mules_jam").value, "aw_mules_tgl", "aw_mules_err", "Mules sejak", masalah);
+  cekWajib(!$("aw_petugas").value, "aw_petugas", null, "Nama Petugas", masalah);
+  cekWajib(!$("aw_ketuban").value, "aw_ketuban", null, "Kondisi Awal Air Ketuban", masalah);
+
+  if (isPecah($("aw_ketuban").value)) {
+    cekWajib(!$("aw_pecah_tgl").value || !$("aw_pecah_jam").value, "aw_pecah_tgl", "aw_pecah_err", "Waktu Ketuban Pecah", masalah);
+  } else {
+    setError("aw_pecah_tgl", "aw_pecah_err", false);
+  }
+
+  return { ok: masalah.length === 0, problems: masalah };
+}
+
+/* validasi tab Catatan Persalinan */
+function validateCatatan() {
+  const masalah = [];
+
+  cekWajib($("c_rujuk").value !== "Tidak Rujuk" && !$("c_rujuk_detail").value.trim(),
+    "c_rujuk_detail", "c_rujuk_detail_err", "Alasan Rujuk", masalah);
+  cekWajib($("c_tempat").value === "Lainnya" && !$("c_tempat_lain").value.trim(),
+    "c_tempat_lain", "c_tempat_lain_err", "Tempat Persalinan Lainnya", masalah);
+  cekWajib($("c_pendamping").value === "Lainnya" && !$("c_pendamping_lain").value.trim(),
+    "c_pendamping_lain", "c_pendamping_lain_err", "Pendamping Lainnya", masalah);
+
+  /* Oksitosin wajib dipilih */
+  cekWajib(!radioVal("k3_oks"), null, null, "Pemberian Oksitosin (pilih Ya/Tidak)", masalah);
+  cekWajib(radioVal("k3_oks") === "ya" && !$("k3_oks_waktu").value,
+    "k3_oks_waktu", "k3_oks_waktu_err", "Waktu Pemberian Oksitosin", masalah);
+
+  /* Tali pusat: wajib bila Ya */
+  cekWajib(radioVal("k3_tali") === "ya" && !$("k3_tali_alasan").value.trim(),
+    "k3_tali_alasan", "k3_tali_err", "Alasan Penegangan Tali Pusat", masalah);
+  /* Masase: wajib bila Tidak */
+  cekWajib(radioVal("k3_masase") === "tidak" && !$("k3_masase_alasan").value.trim(),
+    "k3_masase_alasan", "k3_masase_err", "Alasan Masase Fundus Uteri", masalah);
+  /* Atoni: detail wajib bila Ya */
+  cekWajib(radioVal("k3_atoni") === "ya" && !$("k3_atoni_detail").value.trim(),
+    "k3_atoni_detail", "k3_atoni_err", "Detail Tindakan Atoni Uteri", masalah);
+
+  /* Laserasi wajib dipilih; jika Ya & lokasi Lainnya -> wajib isi */
+  cekWajib(!radioVal("k3_laserasi"), null, null, "Laserasi (pilih Ya/Tidak)", masalah);
+  cekWajib(radioVal("k3_laserasi") === "ya" && $("k3_lokasi").value === "Lainnya" && !$("k3_lokasi_lain").value.trim(),
+    "k3_lokasi_lain", "k3_lokasi_lain_err", "Lokasi Laserasi Lainnya", masalah);
+
+  /* Bayi */
+  cekWajib(radioVal("b_nilai") === "penyulit" && !$("b_penyulit").value.trim(),
+    "b_penyulit", "b_penyulit_err", "Detail Penyulit Bayi", masalah);
+  cekWajib(!$("b_jk").value, "b_jk", null, "Jenis Kelamin", masalah);
+
+  /* Berat & Panjang badan bayi tidak boleh negatif */
+  cekWajib(!angkaBadanValid($("b_berat").value), "b_berat", "b_berat_err", "Berat Badan Bayi", masalah);
+  cekWajib(!angkaBadanValid($("b_panjang").value), "b_panjang", "b_panjang_err", "Panjang Badan Bayi", masalah);
+
+  return { ok: masalah.length === 0, problems: masalah };
+}
+
+/* tombol Simpan: jalankan validasi sesuai tab aktif */
+$("btn-simpan").addEventListener("click", function () {
+  const activeTab = document.querySelector(".tab.active").dataset.tab;
+
+  if (activeTab === "awal") {
+    const hasil = validateKondisiAwal();
+    if (!hasil.ok) {
+      toast("Lengkapi: " + hasil.problems.join(", "), "err");
+      return;
+    }
+    toast("Kondisi Awal telah disimpan", "ok");
+  } else if (activeTab === "catatan") {
+    const hasil = validateCatatan();
+    if (!hasil.ok) {
+      toast("Lengkapi: " + hasil.problems.join(", "), "err");
+      return;
+    }
+    toast("Catatan Persalinan telah disimpan", "ok");
+  }
+});
+
+/* ============================================================
+   14. TAMPILAN AWAL
+   ============================================================ */
+updateFooterForTab("awal");
+renderHistory();
+renderCharts();
+
+</script>
+</body>
+</html>
